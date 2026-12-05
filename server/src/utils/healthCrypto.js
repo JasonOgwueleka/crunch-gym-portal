@@ -7,7 +7,7 @@
  *     enc:v1:<keyId>:<iv base64url>:<tag base64url>:<ciphertext base64url>
  *
  * Additional authenticated data (AAD) binds each ciphertext to its row and
- * column ("gym_v1.health_questionnaires|<member_id>|<field>"), so a value
+ * column ("gym_v2.health_questionnaires|<member_id>|<field>"), so a value
  * copied into another member's row or another field fails to decrypt.
  *
  * Keys come only from environment variables (never code or the database):
@@ -78,7 +78,7 @@ function getKeys() {
 
 export const currentKeyId = () => getKeys().currentId;
 
-const aad = (memberId, field) => Buffer.from(`gym_v1.health_questionnaires|${memberId}|${field}`, 'utf8');
+const aad = (memberId, field) => Buffer.from(`gym_v2.health_questionnaires|${memberId}|${field}`, 'utf8');
 const b64u = (buf) => buf.toString('base64url');
 
 export const isEncrypted = (value) => typeof value === 'string' && value.startsWith(PREFIX);

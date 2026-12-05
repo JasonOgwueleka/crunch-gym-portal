@@ -20,7 +20,7 @@ const BATCH = 1000;
 
 const orNull = (v) => (v === null || v === undefined ? NUL : String(v));
 
-/** Same field order and formatting as gym_v1.audit_log_canonical(). */
+/** Same field order and formatting as gym_v2.audit_log_canonical(). */
 export function canonical(row) {
   return [
     row.prev_hash,
@@ -66,7 +66,7 @@ export async function verifyAuditChain() {
            to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_utc,
            a.actor_id::text as actor_id, a.actor_email, a.actor_role, a.action, a.entity_type, a.entity_id,
            a.details::text as details_text, a.ip_address
-      from gym_v1.audit_logs a
+      from gym_v2.audit_logs a
      where a.chain_seq > $1
      order by a.chain_seq  -- numeric order (the table column, not the text copy)
      limit ${BATCH}`;
@@ -98,7 +98,7 @@ export async function verifyAuditChain() {
     lastSeq = Number(rows[rows.length - 1].chain_seq_text);
   }
 
-  const { rows } = await pool.query('select count(*)::int as n from gym_v1.audit_logs');
+  const { rows } = await pool.query('select count(*)::int as n from gym_v2.audit_logs');
   result.total_entries = rows[0].n;
   return result;
 }

@@ -61,7 +61,7 @@ app.use(
   session({
     store: new PgSession({
       pool,
-      schemaName: 'gym_v1',
+      schemaName: 'gym_v2',
       tableName: 'user_sessions',
       createTableIfMissing: false,
     }),

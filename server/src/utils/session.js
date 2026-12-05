@@ -1,7 +1,7 @@
 /**
  * SEC-05: session helpers.
  *
- * Sessions are stored server-side in gym_v1.user_sessions (connect-pg-simple),
+ * Sessions are stored server-side in gym_v2.user_sessions (connect-pg-simple),
  * so deleting a row there invalidates that session immediately, wherever the
  * cookie is.
  */
@@ -39,7 +39,7 @@ export function destroySession(req, res) {
 /** Delete every stored session that belongs to this user (all browsers and devices). */
 export async function destroyAllSessionsForUser(userId) {
   const { rowCount } = await query(
-    `delete from gym_v1.user_sessions where sess->>'userId' = $1::text`,
+    `delete from gym_v2.user_sessions where sess->>'userId' = $1::text`,
     [userId],
   );
   return rowCount;

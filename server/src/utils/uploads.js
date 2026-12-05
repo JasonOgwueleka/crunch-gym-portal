@@ -8,7 +8,7 @@ import { HttpError } from './http.js';
 import { audit } from './audit.js';
 
 /**
- * Uploaded files are stored under UPLOAD_DIR (server/uploads/gym_v1 by default),
+ * Uploaded files are stored under UPLOAD_DIR (server/uploads/gym_v2 by default),
  * which is never served statically. Files are only returned through API routes
  * that check who is asking.
  *

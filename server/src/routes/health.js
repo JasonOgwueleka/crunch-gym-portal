@@ -29,7 +29,7 @@ function values(body, memberId) {
 }
 
 router.get('/mine', requireRole('member'), async (req, res) => {
-  const row = await one('select * from gym_v1.health_questionnaires where member_id = $1', [req.user.id]);
+  const row = await one('select * from gym_v2.health_questionnaires where member_id = $1', [req.user.id]);
   res.json(await decryptForViewer(req, row)); // SEC-11: the member's own questionnaire
 });
 
@@ -38,9 +38,9 @@ async function upsert(req, res) {
   const cols = ALL.join(', ');
   const placeholders = ALL.map((_, i) => `$${i + 2}`).join(', ');
   const updates = ALL.map((f) => `${f} = excluded.${f}`).join(', ');
-  const existing = await one('select id from gym_v1.health_questionnaires where member_id = $1', [req.user.id]);
+  const existing = await one('select id from gym_v2.health_questionnaires where member_id = $1', [req.user.id]);
   const row = await one(
-    `insert into gym_v1.health_questionnaires (member_id, ${cols}) values ($1, ${placeholders})
+    `insert into gym_v2.health_questionnaires (member_id, ${cols}) values ($1, ${placeholders})
      on conflict (member_id) do update set ${updates} returning *`,
     [req.user.id, ...values(req.body, req.user.id)],
   );
@@ -52,7 +52,7 @@ router.post('/mine', requireRole('member'), upsert);
 router.put('/mine', requireRole('member'), upsert);
 
 router.delete('/mine', requireRole('member'), async (req, res) => {
-  const row = await one('delete from gym_v1.health_questionnaires where member_id = $1 returning id', [req.user.id]);
+  const row = await one('delete from gym_v2.health_questionnaires where member_id = $1 returning id', [req.user.id]);
   if (!row) throw notFound('You have not filled in a questionnaire');
   await audit(req, 'health_questionnaire.delete', 'health_questionnaire', row.id);
   res.json({ ok: true });
@@ -62,15 +62,15 @@ router.delete('/mine', requireRole('member'), async (req, res) => {
 router.get('/member/:memberId', requireRole('trainer', 'admin'), async (req, res) => {
   const memberId = toInt(req.params.memberId);
   await assertCanViewMember(req.user, memberId); // existing check: assigned trainer or admin
-  const row = await one('select * from gym_v1.health_questionnaires where member_id = $1', [memberId]);
+  const row = await one('select * from gym_v2.health_questionnaires where member_id = $1', [memberId]);
   res.json(await decryptForViewer(req, row)); // SEC-11: decrypted only after the check passed
 });
 
 // Admin list of all questionnaires
 router.get('/', requireRole('admin'), async (req, res) => {
   const { rows } = await query(
-    `select h.*, u.full_name as member_name from gym_v1.health_questionnaires h
-       join gym_v1.users u on u.id = h.member_id order by h.updated_at desc`,
+    `select h.*, u.full_name as member_name from gym_v2.health_questionnaires h
+       join gym_v2.users u on u.id = h.member_id order by h.updated_at desc`,
   );
   // SEC-11: admin only (requireRole above); one damaged row doesn't hide the rest
   res.json(await Promise.all(rows.map((r) => decryptForViewer(req, r, { strict: false }))));

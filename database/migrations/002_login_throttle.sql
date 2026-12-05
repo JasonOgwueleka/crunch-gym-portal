@@ -9,7 +9,7 @@
 -- Safe to re-run.
 -- =====================================================================
 
-create table if not exists gym_v1.login_throttle (
+create table if not exists gym_v2.login_throttle (
   email_key          text        primary key,            -- lower(trim(email))
   failed_count       integer     not null default 0,
   window_started_at  timestamptz not null default now(),  -- start of the current 15-minute counting window
@@ -17,7 +17,7 @@ create table if not exists gym_v1.login_throttle (
   updated_at         timestamptz not null default now()
 );
 
-create index if not exists login_throttle_updated_idx on gym_v1.login_throttle (updated_at);
+create index if not exists login_throttle_updated_idx on gym_v2.login_throttle (updated_at);
 
-comment on table gym_v1.login_throttle is
+comment on table gym_v2.login_throttle is
   'SEC-01: failed-login counters and lockouts per normalised email (also for emails with no account).';

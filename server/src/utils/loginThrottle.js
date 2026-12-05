@@ -1,7 +1,7 @@
 /**
  * SEC-01: persistent per-account login lockout.
  *
- * State lives in gym_v1.login_throttle (not memory), so a lockout survives a
+ * State lives in gym_v2.login_throttle (not memory), so a lockout survives a
  * server restart. Rows are keyed by the normalised email that was typed in,
  * whether or not an account exists, so locking behaves identically for real
  * and made-up emails (no user enumeration through the lockout).
@@ -21,7 +21,7 @@ export function emailKey(email) {
 /** Returns the lock expiry (Date) if this identifier is currently locked, otherwise null. */
 export async function getActiveLock(key) {
   const row = await one(
-    'select locked_until from gym_v1.login_throttle where email_key = $1 and locked_until > now()',
+    'select locked_until from gym_v2.login_throttle where email_key = $1 and locked_until > now()',
     [key],
   );
   return row ? row.locked_until : null;
@@ -34,7 +34,7 @@ export async function getActiveLock(key) {
  */
 export async function recordFailure(key) {
   const { rows } = await query(
-    `insert into gym_v1.login_throttle as t (email_key, failed_count, window_started_at, updated_at)
+    `insert into gym_v2.login_throttle as t (email_key, failed_count, window_started_at, updated_at)
           values ($1, 1, now(), now())
      on conflict (email_key) do update set
           failed_count = case
@@ -52,7 +52,7 @@ export async function recordFailure(key) {
   if (failedCount >= config.loginMaxAttempts) {
     // Lock and start a fresh counting window for after the lock expires.
     const locked = await one(
-      `update gym_v1.login_throttle
+      `update gym_v2.login_throttle
           set locked_until = now() + make_interval(mins => $2),
               failed_count = 0,
               window_started_at = now() + make_interval(mins => $2),
@@ -68,7 +68,7 @@ export async function recordFailure(key) {
 
 /** Successful login: reset the counter. */
 export async function clearFailures(key) {
-  await query('delete from gym_v1.login_throttle where email_key = $1', [key]);
+  await query('delete from gym_v2.login_throttle where email_key = $1', [key]);
 }
 
 /** Minutes left on a lock, rounded up (for the user-facing message). */

@@ -26,7 +26,7 @@ const stats = { rows: 0, encrypted_plaintext: 0, rotated: 0, unchanged: 0 };
 try {
   await withTransaction(async (db) => {
     const { rows } = await db.query(
-      `select id, member_id, ${ENCRYPTED_HEALTH_FIELDS.join(', ')} from gym_v1.health_questionnaires for update`,
+      `select id, member_id, ${ENCRYPTED_HEALTH_FIELDS.join(', ')} from gym_v2.health_questionnaires for update`,
     );
     for (const row of rows) {
       stats.rows += 1;
@@ -47,7 +47,7 @@ try {
       const cols = Object.keys(updates);
       if (cols.length) {
         await db.query(
-          `update gym_v1.health_questionnaires set ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} where id = $1`,
+          `update gym_v2.health_questionnaires set ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} where id = $1`,
           [row.id, ...cols.map((c) => updates[c])],
         );
       }

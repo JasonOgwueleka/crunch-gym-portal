@@ -1,7 +1,7 @@
 /**
  * SEC-06: CSRF protection using the synchronizer token pattern.
  *
- * - A random 256-bit token is stored in the server-side session (gym_v1.user_sessions).
+ * - A random 256-bit token is stored in the server-side session (gym_v2.user_sessions).
  * - The React app reads it from GET /api/auth/csrf-token (same-origin only; a
  *   malicious site cannot read the response) and sends it in the X-CSRF-Token
  *   header on every POST/PUT/PATCH/DELETE.

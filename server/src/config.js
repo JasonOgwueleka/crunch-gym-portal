@@ -31,9 +31,9 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET || 'crunch-gym-dev-secret',
   port: Number(process.env.PORT || 4000),
   appUrl: process.env.APP_URL || 'http://localhost:5173',
-  // Each version keeps its own upload folder (uploads/gym_v1) so seeding one
+  // Each version keeps its own upload folder (uploads/gym_v2) so seeding one
   // version never deletes the files another version's database points to.
-  uploadDir: path.resolve(SERVER_ROOT, process.env.UPLOAD_DIR || './uploads', 'gym_v1'),
+  uploadDir: path.resolve(SERVER_ROOT, process.env.UPLOAD_DIR || './uploads', 'gym_v2'),
   // SEC-05: session timeouts, enforced on the server for every request.
   // Idle: no request for this long -> session invalid (default 15 minutes).
   // Absolute: this long after login -> invalid even if active (default 8 hours = 480 min).
