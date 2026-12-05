@@ -62,7 +62,9 @@ export default function Layout() {
 
   useEffect(() => {
     if (!user || !['member', 'trainer'].includes(user.role)) return undefined;
-    const load = () => api('/messages/unread-count').then((d) => setUnread(d.unread)).catch(() => {});
+    // SEC-05 (v2): unread-count is automatic housekeeping, not a user action, so
+    // mark it background. It must not keep an idle session alive.
+    const load = () => api('/messages/unread-count', { background: true }).then((d) => setUnread(d.unread)).catch(() => {});
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);

@@ -30,7 +30,7 @@ export function resetCsrfToken() {
 }
 
 /** Small fetch wrapper for the Express API. Throws Error(message) on non-2xx. */
-export async function api(path, { method = 'GET', body, form } = {}, retried = false) {
+export async function api(path, { method = 'GET', body, form, background = false } = {}, retried = false) {
   const opts = { method, credentials: 'include', headers: {} };
   if (form) {
     opts.body = form; // multipart: the browser sets Content-Type; the CSRF header is added below
@@ -38,6 +38,9 @@ export async function api(path, { method = 'GET', body, form } = {}, retried = f
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
+  // SEC-05 (v2): mark automatic polling so the server does not treat it as user
+  // activity. This can only ever shorten the idle window, never extend it.
+  if (background) opts.headers['X-Background-Request'] = '1';
   const unsafe = !SAFE_METHODS.includes(method.toUpperCase());
   if (unsafe) opts.headers['X-CSRF-Token'] = await getCsrfToken();
   const res = await fetch(`/api${path}`, opts);
@@ -59,7 +62,7 @@ export async function api(path, { method = 'GET', body, form } = {}, retried = f
   // because it cannot read the token.
   if (res.status === 403 && data && data.code === 'CSRF_INVALID' && !retried) {
     resetCsrfToken();
-    return api(path, { method, body, form }, true);
+    return api(path, { method, body, form, background }, true);
   }
   if (!res.ok) {
     const err = new Error((data && data.error) || res.statusText || 'Request failed');
@@ -76,12 +79,12 @@ export function useApi(path) {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(Boolean(path));
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async ({ background = false } = {}) => {
     if (!path) return;
     setLoading(true);
     setError(null);
     try {
-      setData(await api(path));
+      setData(await api(path, { background }));
     } catch (e) {
       setError(e.message);
     } finally {

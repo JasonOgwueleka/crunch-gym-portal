@@ -35,7 +35,9 @@ export default function Messages() {
   // Poll for new messages while the page is open
   useEffect(() => {
     if (!activeId) return undefined;
-    const t = setInterval(() => thread.reload(), 15000);
+    // SEC-05 (v2): the auto-refresh is background, so it does not reset the idle
+    // timer. Opening a thread and sending a message are real activity and still do.
+    const t = setInterval(() => thread.reload({ background: true }), 15000);
     return () => clearInterval(t);
   }, [activeId, thread.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 

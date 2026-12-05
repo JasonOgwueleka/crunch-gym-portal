@@ -48,7 +48,15 @@ export async function loadUser(req, res, next) {
     );
     if (user && user.is_active) {
       req.user = user;
-      req.session.lastActivityAt = now; // any authenticated request counts as activity
+      // SEC-05 (v2): automatic background/polling requests (unread-count, the
+      // Messages auto-refresh) must NOT count as activity, or the idle timeout
+      // never fires while a browser tab is open. They are still served, and are
+      // still subject to the expiry check above, so an already-idle session is
+      // rejected with 401 + X-Session-Expired. The flag can only skip the timer
+      // refresh, never extend a session, so it cannot bypass the idle or the
+      // absolute timeout.
+      const isBackground = req.get('X-Background-Request') === '1';
+      if (!isBackground) req.session.lastActivityAt = now; // real activity only
     } else {
       delete req.session.userId;
     }
