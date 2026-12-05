@@ -19,7 +19,15 @@ const SENSITIVE_KEY = new RegExp(
 
 export function redact(value, depth = 0) {
   if (value === null || typeof value !== 'object' || depth > 6) return value;
+  // A Date (and any non-plain object) has no own enumerable keys, so the
+  // key-by-key rebuild below would store it as an empty {}. Convert Dates to an
+  // ISO string, and fall back to String() for any other exotic object type
+  // (Map, Set, RegExp, ...) so no logged value is silently lost. Plain objects
+  // and arrays are still recursed into so nested redaction keeps working.
+  if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return String(value);
   const out = {};
   for (const [k, v] of Object.entries(value)) {
     out[k] = SENSITIVE_KEY.test(k) ? '[redacted]' : redact(v, depth + 1);
