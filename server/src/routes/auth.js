@@ -222,24 +222,35 @@ router.post('/change-password', requireAuth, async (req, res) => {
   res.json({ ok: true, loggedOut: true, message: 'Password changed. Please log in again with your new password.' });
 });
 
+// v2 (timing enumeration): the real-account path does extra work (token insert,
+// email, audit) that an unknown address does not, which made existing emails
+// ~100 ms slower and allowed account enumeration by timing. We do ALL of that
+// work AFTER the response is sent, so the response time is the same for every
+// email. A real reset still happens; it just completes a few ms later.
+async function processPasswordReset(req, email) {
+  const user = await one('select * from gym_v2.users where lower(email) = lower($1) and is_active', [email]);
+  if (!user) return; // acceptance (4): no token is ever created for an unknown address
+  const token = crypto.randomBytes(32).toString('hex');
+  await query(
+    `insert into gym_v2.password_reset_tokens (user_id, token, expires_at)
+     values ($1, $2, now() + interval '1 hour')`,
+    [user.id, token],
+  );
+  sendEmail({
+    to: user.email,
+    subject: 'Reset your Crunch Gym password',
+    text: `Hi ${user.full_name},\n\nUse this link to choose a new password (valid for 1 hour):\n${config.appUrl}/reset-password?token=${token}\n\nIf you did not ask for this, you can ignore this email.`,
+  });
+  await audit(req, 'auth.password_reset_requested', 'user', user.id, null, user);
+}
+
 router.post('/forgot-password', authRateLimit('forgot-password'), async (req, res) => {
   requireFields(req.body, ['email']);
-  const user = await one('select * from gym_v2.users where lower(email) = lower($1) and is_active', [String(req.body.email).trim()]);
-  if (user) {
-    const token = crypto.randomBytes(32).toString('hex');
-    await query(
-      `insert into gym_v2.password_reset_tokens (user_id, token, expires_at)
-       values ($1, $2, now() + interval '1 hour')`,
-      [user.id, token],
-    );
-    sendEmail({
-      to: user.email,
-      subject: 'Reset your Crunch Gym password',
-      text: `Hi ${user.full_name},\n\nUse this link to choose a new password (valid for 1 hour):\n${config.appUrl}/reset-password?token=${token}\n\nIf you did not ask for this, you can ignore this email.`,
-    });
-    await audit(req, 'auth.password_reset_requested', 'user', user.id, null, user);
-  }
+  const email = String(req.body.email).trim();
+  // Respond first with the same generic message for any email, then do the
+  // account-specific work in the background so timing never reveals existence.
   res.json({ ok: true, message: 'If an account exists for that email, a reset link has been sent.' });
+  processPasswordReset(req, email).catch((err) => console.error('forgot-password background task failed', err));
 });
 
 router.post('/reset-password', async (req, res) => {
