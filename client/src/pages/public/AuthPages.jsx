@@ -59,7 +59,7 @@ export function Login() {
 }
 
 export function Register() {
-  const { user, register } = useAuth();
+  const { user, register, setNotice } = useAuth();
   const navigate = useNavigate();
   const [values, bind] = useFormState({ full_name: '', email: '', phone: '', date_of_birth: '', password: '', confirm: '' });
   const { submit, error, setError, busy } = useSubmit(async () => {
@@ -68,8 +68,12 @@ export function Register() {
       return;
     }
     const { confirm, ...details } = values;
+    // v2 (account enumeration): registration no longer auto-logs-in. Send the
+    // user to the login page with a message, regardless of whether the email
+    // was new, so the UI never reveals that an account already existed.
     await register(details);
-    navigate('/membership', { replace: true });
+    setNotice('Your account is ready. Please log in to continue.');
+    navigate('/login', { replace: true });
   });
   if (user) return <Navigate to={homeFor(user.role)} replace />;
   return (

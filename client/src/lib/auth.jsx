@@ -51,10 +51,10 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (details) => {
-    const { user: u } = await api('/auth/register', { method: 'POST', body: details });
-    setUser(u);
-    setNotice(null);
-    return u;
+    // v2 (account enumeration): the response is identical whether or not the
+    // email already existed, and no longer auto-logs-in or returns a user. The
+    // Register page sends the user to the login page afterwards.
+    return api('/auth/register', { method: 'POST', body: details });
   };
 
   const logout = async () => {
@@ -64,7 +64,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout, refresh, setUser, notice, endSession }}>
+    <AuthContext.Provider value={{ user, ready, login, register, logout, refresh, setUser, notice, setNotice, endSession }}>
       {children}
     </AuthContext.Provider>
   );

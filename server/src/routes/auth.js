@@ -72,21 +72,36 @@ router.post('/register', authRateLimit('register'), async (req, res) => {
   if (String(password).length < MIN_PASSWORD) {
     throw badRequest(`Password must be at least ${MIN_PASSWORD} characters`);
   }
+  const key = String(email).trim().toLowerCase();
+  // v2 (account enumeration): always hash the password, like the login handler,
+  // so the response time does not reveal whether the email already exists. The
+  // "on conflict do nothing" insert never creates a second account and never
+  // touches the existing one; it simply returns no row when the email is taken.
   const hash = await bcrypt.hash(String(password), 10);
   const user = await one(
     `insert into gym_v2.users (email, password_hash, full_name, phone, date_of_birth, role)
-     values ($1, $2, $3, $4, $5, 'member') returning *`,
-    [String(email).trim().toLowerCase(), hash, String(full_name).trim(), blankToNull(phone), blankToNull(date_of_birth)],
+     values ($1, $2, $3, $4, $5, 'member')
+     on conflict (lower(email)) do nothing
+     returning id, email, full_name`,
+    [key, hash, String(full_name).trim(), blankToNull(phone), blankToNull(date_of_birth)],
   );
-  // SEC-05: new session ID on login (prevents session fixation)
-  await startAuthenticatedSession(req, user.id);
-  await audit(req, 'auth.register', 'user', user.id, { email: user.email }, user);
-  sendEmail({
-    to: user.email,
-    subject: 'Welcome to Crunch Gym',
-    text: `Hi ${user.full_name},\n\nYour Crunch Gym Portal account is ready. Choose a membership plan to start booking classes.\n\n${config.appUrl}/membership`,
-  });
-  res.status(201).json({ user: await currentUserPayload(user.id) });
+  if (user) {
+    await audit(req, 'auth.register', 'user', user.id, { email: user.email }, user);
+    sendEmail({
+      to: user.email,
+      subject: 'Welcome to Crunch Gym',
+      text: `Hi ${user.full_name},\n\nYour Crunch Gym Portal account is ready. Choose a membership plan to start booking classes.\n\n${config.appUrl}/membership`,
+    });
+  } else {
+    // Duplicate-email attempt: record it for admins (email only, never the
+    // password) but do not reveal it to the client.
+    await audit(req, 'auth.register_duplicate', 'user', null, { email: loggableEmail(key) }, null);
+  }
+  // v2: identical response for a new email and an already-registered one, so the
+  // client cannot tell them apart. Registration no longer auto-logs-in (that
+  // would set a session cookie and return user data only for the new-account
+  // case, which would itself leak existence); the user logs in afterwards.
+  res.json({ ok: true, message: 'Your account is ready. Please log in to continue.' });
 });
 
 router.post('/login', authRateLimit('login'), async (req, res) => {
