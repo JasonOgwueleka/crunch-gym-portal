@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import helmet from 'helmet';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import morgan from 'morgan';
@@ -50,6 +51,45 @@ const PgSession = connectPgSimple(session);
 // (i.e. a real reverse proxy sets it). Otherwise req.ip is the socket address,
 // so clients cannot spoof their IP to get around the per-IP rate limit.
 app.set('trust proxy', config.trustProxy);
+
+// v2 (missing security headers): set standard security headers on every response
+// with Helmet 8.3.0 (MIT), and stop leaking the framework (X-Powered-By). The CSP
+// is tuned for the Vite-built React client that this server serves from
+// client/dist in production; everything (scripts, styles, images, API calls,
+// uploaded files) is same-origin, so the policy is 'self' plus:
+//   - style-src 'unsafe-inline': React sets inline style attributes (style={{...}}),
+//     which the browser blocks under a strict style-src. Inline styles cannot run
+//     scripts, so this is low risk; scripts stay locked to 'self'.
+//   - img-src data:: small inline data: URIs (icons) used by the client.
+//   - no 'upgrade-insecure-requests': we run local HTTP in development, and that
+//     directive would force every request to HTTPS and break it.
+// HSTS is only sent over HTTPS (production); on local HTTP it is disabled so it
+// cannot pin developers' browsers to HTTPS.
+app.disable('x-powered-by');
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'default-src': ["'self'"],
+        'script-src': ["'self'"],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:'],
+        'font-src': ["'self'", 'data:'],
+        'connect-src': ["'self'"],
+        'object-src': ["'none'"],
+        'frame-ancestors': ["'none'"],
+        'base-uri': ["'self'"],
+        'form-action': ["'self'"],
+        'upgrade-insecure-requests': null,
+      },
+    },
+    frameguard: { action: 'deny' }, // X-Frame-Options: DENY
+    referrerPolicy: { policy: 'no-referrer' },
+    hsts: config.cookieSecure ? { maxAge: 31536000, includeSubDomains: true } : false,
+  }),
+);
+
 app.use(morgan('dev'));
 app.use(express.json());
 app.use((req, res, next) => {
