@@ -4,7 +4,7 @@ import { requireRole } from '../middleware/auth.js';
 import { notFound, toInt, badRequest } from '../utils/http.js';
 import { audit } from '../utils/audit.js';
 import { assertCanViewMember } from '../utils/domain.js';
-import { ENCRYPTED_HEALTH_FIELDS, encryptField, decryptForViewer } from '../utils/healthCrypto.js';
+import { ENCRYPTED_BOOL_FIELDS, encryptField, decryptForViewer } from '../utils/healthCrypto.js';
 
 const router = Router();
 
@@ -18,13 +18,22 @@ const TEXT_FIELDS = [
 ];
 const ALL = [...BOOL_FIELDS, ...TEXT_FIELDS];
 
-// SEC-11: the free-text medical and emergency-contact fields are encrypted
-// (AES-256-GCM) before they reach the database.
+// v2 SEC-11: the activity_level CHECK was dropped from the database (it needed the
+// plaintext) and now lives here.
+const ACTIVITY_LEVELS = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
+
+// v2 SEC-11: every health field is encrypted (AES-256-GCM) before it reaches the
+// database. The yes/no answers are encrypted as "true"/"false" and cast back to
+// booleans on read. consent is the only field left in the clear (a consent flag,
+// not health data).
 function values(body, memberId) {
+  const activity = body?.activity_level;
+  if (activity && !ACTIVITY_LEVELS.includes(activity)) throw badRequest('Please choose a valid activity level');
   return ALL.map((f) => {
-    if (BOOL_FIELDS.includes(f)) return Boolean(body?.[f]);
-    const v = body?.[f] || null;
-    return ENCRYPTED_HEALTH_FIELDS.includes(f) ? encryptField(v, memberId, f) : v;
+    if (f === 'consent') return Boolean(body?.consent);
+    if (ENCRYPTED_BOOL_FIELDS.includes(f)) return encryptField(body?.[f] ? '1' : '0', memberId, f);
+    const raw = f === 'activity_level' ? (activity || 'moderate') : (body?.[f] || null);
+    return encryptField(raw, memberId, f);
   });
 }
 

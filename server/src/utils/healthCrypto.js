@@ -19,13 +19,29 @@ import crypto from 'node:crypto';
 import { audit } from './audit.js';
 import { HttpError } from './http.js';
 
-export const ENCRYPTED_HEALTH_FIELDS = [
+// v2 SEC-11: every health field is encrypted, not just the original five text
+// fields. The yes/no answers are encrypted as the strings "true"/"false" and cast
+// back to booleans on read (see decryptHealthRow), so the API shape is unchanged.
+// consent is deliberately NOT here: it is a consent flag, not health data.
+export const ENCRYPTED_TEXT_FIELDS = [
   'medications',
   'medical_conditions',
   'injuries',
+  'activity_level',
+  'fitness_goals',
   'emergency_contact_name',
   'emergency_contact_phone',
 ];
+export const ENCRYPTED_BOOL_FIELDS = [
+  'has_heart_condition',
+  'has_chest_pain',
+  'has_dizziness',
+  'has_bone_joint_problem',
+  'takes_medication',
+  'is_pregnant',
+  'smoker',
+];
+export const ENCRYPTED_HEALTH_FIELDS = [...ENCRYPTED_TEXT_FIELDS, ...ENCRYPTED_BOOL_FIELDS];
 
 const PREFIX = 'enc:v1:';
 const ALGORITHM = 'aes-256-gcm';
@@ -126,7 +142,11 @@ export function decryptField(stored, memberId, field) {
 /** Values for the encrypted fields of an object that is about to be saved. */
 export function encryptHealthFields(obj, memberId) {
   const out = { ...obj };
-  for (const f of ENCRYPTED_HEALTH_FIELDS) if (f in out) out[f] = encryptField(out[f], memberId, f);
+  for (const f of ENCRYPTED_TEXT_FIELDS) if (f in out) out[f] = encryptField(out[f], memberId, f);
+  // Encode the yes/no answers as fixed-length "1"/"0" before encrypting. AES-GCM
+  // ciphertext is the same length as its plaintext, so "true"/"false" would leak
+  // the answer by length; "1"/"0" are both one byte, so the two look identical.
+  for (const f of ENCRYPTED_BOOL_FIELDS) if (f in out) out[f] = encryptField(out[f] ? '1' : '0', memberId, f);
   return out;
 }
 
@@ -134,7 +154,15 @@ export function encryptHealthFields(obj, memberId) {
 export function decryptHealthRow(row) {
   if (!row) return row;
   const out = { ...row };
-  for (const f of ENCRYPTED_HEALTH_FIELDS) out[f] = decryptField(row[f], row.member_id, f);
+  for (const f of ENCRYPTED_TEXT_FIELDS) out[f] = decryptField(row[f], row.member_id, f);
+  // v2: the yes/no answers are stored as encrypted "true"/"false"; cast them back
+  // to booleans so the API returns the same shape as before.
+  for (const f of ENCRYPTED_BOOL_FIELDS) {
+    const v = decryptField(row[f], row.member_id, f);
+    // Accept the fixed-length "1"/"0" encoding and, for robustness, a legacy
+    // "true"/"false" (e.g. if the in-place re-encrypt script encrypted raw text).
+    out[f] = v === null ? null : v === '1' || v === 'true';
+  }
   return out;
 }
 
